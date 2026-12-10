@@ -1,7 +1,7 @@
 /**
  * Mini Studio domain model (PROJECT_SPEC §5.2).
  *
- * Everything here is plain, serialisable data: no DOM handles, no class instances. That keeps
+ * Everything here is plain, serializable data: no DOM handles, no class instances. That keeps
  * documents safe to snapshot for undo/redo, to patch with Immer and to export as JSON.
  *
  * Deliberate deviations from the spec's listing, agreed before implementation:
@@ -30,7 +30,7 @@ interface MediaAssetBase {
   duration: number;
   width: number;
   height: number;
-  /** Colour used for the clip's scene strip on the timeline and in the media bin. */
+  /** Color used for the clip's scene strip on the timeline and in the media bin. */
   accentColor: string;
   /** Poster thumbnail (data URL or object URL) for the media bin and clip blocks. */
   posterUrl?: string;
@@ -49,7 +49,7 @@ export interface LocalVideoMediaAsset extends MediaAssetBase {
 
 export type MediaAsset = ProceduralMediaAsset | LocalVideoMediaAsset;
 
-// ─── Colour grading ─────────────────────────────────────────────────────────────────────────────
+// ─── Color grading ─────────────────────────────────────────────────────────────────────────────
 
 export interface ColorGradeParams {
   exposure: number; // -1.0 to 1.0
@@ -180,6 +180,15 @@ export type CommandId =
  * with "Override" in the recorder).
  */
 export type KeyBindingMap = Record<CommandId, string | null>;
+
+/** Persisted keymap preferences. There is one Custom slot, forked from a built-in profile. */
+export interface KeymapSettings {
+  activeProfileId: KeymapProfileId;
+  /** Bindings of the Custom profile; null until the user customizes a binding. */
+  customBindings: KeyBindingMap | null;
+  /** The built-in profile Custom was forked from ("Reset to Profile Defaults" returns to it). */
+  customBaseProfileId: BuiltInKeymapProfileId;
+}
 
 // ─── UI ─────────────────────────────────────────────────────────────────────────────────────────
 
