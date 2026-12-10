@@ -1,8 +1,10 @@
 import { BrandMark } from './components/BrandMark';
+import { PreviewViewport } from './components/Viewport/PreviewViewport';
+import { TransportBar } from './components/Viewport/TransportBar';
 
 /**
- * Four-zone NLE shell (PROJECT_SPEC §6.2). The zones are empty frames for now; later work
- * mounts the header controls, inspector tabs, preview canvases and timeline into them.
+ * Four-zone NLE shell (PROJECT_SPEC §6.2). The preview and transport are live; the header,
+ * inspector and timeline zones are filled in by later work.
  */
 export function App() {
   return (
@@ -24,13 +26,8 @@ export function App() {
         </aside>
 
         <section className="flex min-w-0 flex-1 flex-col bg-viewport" aria-label="Preview">
-          {/* Size container so the 16:9 frame can letterbox against both width and height. */}
-          <div className="flex min-h-0 flex-1 items-center justify-center p-6 [container-type:size]">
-            <div className="flex aspect-video w-[min(100cqw,calc(100cqh*16/9))] items-center justify-center rounded-[3px] border border-line bg-black">
-              <ZoneLabel>Preview · 1280×720</ZoneLabel>
-            </div>
-          </div>
-          <div className="h-11 shrink-0 border-t border-line bg-panel" aria-label="Transport" />
+          <PreviewViewport />
+          <TransportBar />
         </section>
       </main>
 
