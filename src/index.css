@@ -128,3 +128,72 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.01em;
 }
+
+/*
+ * Studio range slider: thin track, filled portion via --range-fill (0–100%), round thumb.
+ * Used for zoom and the inspector sliders.
+ */
+@layer components {
+  .studio-range {
+    --range-fill: 50%;
+    appearance: none;
+    height: 16px;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .studio-range::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: 999px;
+    background: linear-gradient(to right, rgb(255 255 255 / 0.55) var(--range-fill), rgb(255 255 255 / 0.12) var(--range-fill));
+  }
+
+  .studio-range::-moz-range-track {
+    height: 3px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.12);
+  }
+
+  .studio-range::-moz-range-progress {
+    height: 3px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.55);
+  }
+
+  .studio-range::-webkit-slider-thumb {
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    margin-top: -4.5px;
+    border-radius: 999px;
+    background: var(--color-ink);
+    box-shadow: 0 0 0 3px rgb(0 0 0 / 0.35);
+    transition: transform 120ms var(--ease-studio);
+  }
+
+  .studio-range::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--color-ink);
+    box-shadow: 0 0 0 3px rgb(0 0 0 / 0.35);
+  }
+
+  .studio-range:hover::-webkit-slider-thumb,
+  .studio-range:active::-webkit-slider-thumb {
+    transform: scale(1.15);
+  }
+
+  .studio-range:focus-visible {
+    outline: none;
+  }
+
+  .studio-range:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 3px var(--color-accent-indigo);
+  }
+
+  .studio-range:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 3px var(--color-accent-indigo);
+  }
+}

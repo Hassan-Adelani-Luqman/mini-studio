@@ -1,10 +1,12 @@
 import { BrandMark } from './components/BrandMark';
+import { TimelinePanel } from './components/Timeline/TimelinePanel';
+import { Toaster } from './components/ui/Toaster';
 import { PreviewViewport } from './components/Viewport/PreviewViewport';
 import { TransportBar } from './components/Viewport/TransportBar';
 
 /**
- * Four-zone NLE shell (PROJECT_SPEC §6.2). The preview and transport are live; the header,
- * inspector and timeline zones are filled in by later work.
+ * Four-zone NLE shell (PROJECT_SPEC §6.2). Preview, transport and timeline are live; the header
+ * and inspector zones are filled in by later work.
  */
 export function App() {
   return (
@@ -31,9 +33,8 @@ export function App() {
         </section>
       </main>
 
-      <section className="h-[250px] shrink-0 border-t border-line bg-panel" aria-label="Timeline">
-        <ZoneLabel>Timeline</ZoneLabel>
-      </section>
+      <TimelinePanel />
+      <Toaster />
     </div>
   );
 }
