@@ -8,6 +8,7 @@ import {
   parseKeymapSettings,
   resolveBindings,
 } from '../data/keymapProfiles';
+import { comboToKeycaps, formatComboLabel, splitCombo } from '../keymap/normalizeKey';
 
 describe('built-in keymap profiles', () => {
   it.each(BUILT_IN_PROFILE_IDS)('%s binds every command with no duplicate combos', (profileId) => {
@@ -73,5 +74,27 @@ describe('keymap settings', () => {
     expect(isKeyBindingMap(withUnbound)).toBe(true);
     const { undo: _undo, ...missingUndo } = KEYMAP_PROFILES['studio-default'].bindings;
     expect(isKeyBindingMap(missingUndo)).toBe(false);
+  });
+});
+
+describe('shortcut display', () => {
+  it('uses symbols on Apple platforms and words elsewhere', () => {
+    expect(formatComboLabel('Mod+Shift+Z', true)).toBe('⌘⇧Z');
+    expect(formatComboLabel('Mod+Shift+Z', false)).toBe('Ctrl+Shift+Z');
+    expect(formatComboLabel('Alt+Backspace', true)).toBe('⌥⌫');
+    expect(formatComboLabel('Alt+Backspace', false)).toBe('Alt+Backspace');
+  });
+
+  it('keeps symbol keys intact', () => {
+    expect(comboToKeycaps('Mod+-', false)).toEqual(['Ctrl', '-']);
+    expect(comboToKeycaps('Mod+=', true)).toEqual(['⌘', '=']);
+    expect(comboToKeycaps('Shift+?', true)).toEqual(['⇧', '?']);
+    expect(comboToKeycaps('\\', false)).toEqual(['\\']);
+    expect(splitCombo('Mod++')).toEqual(['Mod', '+']);
+  });
+
+  it('labels arrows and unbound commands', () => {
+    expect(formatComboLabel('ArrowLeft', false)).toBe('←');
+    expect(formatComboLabel(null)).toBe('Unassigned');
   });
 });
