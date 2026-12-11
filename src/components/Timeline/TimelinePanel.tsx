@@ -15,13 +15,17 @@ import {
   useMemo,
   useRef,
   useState,
+  type DragEvent as ReactDragEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { ELEMENT_TEMPLATES } from '../../data/elementTemplates';
 import { ORIGINAL_PRESET_ID } from '../../data/colorPresets';
 import { playback } from '../../engine/runtime';
 import { selectAllPresets, studioStore, useStudioStore } from '../../store/useStudioStore';
-import type { OverlayElement, TimelineClip } from '../../types/studio';
+import type { OverlayElement, OverlayTemplateType, TimelineClip } from '../../types/studio';
+import { ASSET_DRAG_TYPE, ELEMENT_DRAG_TYPE, hasDragType } from '../../ui/dragTypes';
 import { reportSplit } from '../../ui/editActions';
+import { importVideoFiles } from '../../ui/mediaImport';
 import { registerTimelineFit } from '../../ui/timelineViewport';
 import { approxEqual, clamp } from '../../utils/math';
 import { trackPointerDrag } from '../../utils/pointerDrag';
@@ -53,6 +57,10 @@ import {
   VIDEO_TRACK_HEIGHT,
   overlayTrackHeight,
 } from './timelineLayout';
+
+function isTemplateType(value: string): value is OverlayTemplateType {
+  return ELEMENT_TEMPLATES.some((template) => template.type === value);
+}
 
 function setLine(element: HTMLElement | null, time: number | null): void {
   if (!element) return;
@@ -390,6 +398,69 @@ export function TimelinePanel() {
   );
   const hideRazorLine = useCallback(() => setLine(razorLineRef.current, null), []);
 
+  // ─── Drops from the inspector libraries and the desktop ────────────────────────────────────
+
+  /** Drop position under the pointer: snapped like a drag, else on the frame grid. */
+  const dropTimeAt = useCallback(
+    (clientX: number): number => {
+      const time = Math.max(0, timeAtClientX(clientX));
+      const snap = snapEdges([time], new Set());
+      return snap.target ?? snapToFrame(time);
+    },
+    [timeAtClientX, snapEdges],
+  );
+
+  const handleOverlayLaneDragOver = useCallback(
+    (event: ReactDragEvent<HTMLDivElement>) => {
+      if (!hasDragType(event, ELEMENT_DRAG_TYPE)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+      showSnapGuide(dropTimeAt(event.clientX));
+    },
+    [dropTimeAt, showSnapGuide],
+  );
+
+  const handleOverlayLaneDrop = useCallback(
+    (event: ReactDragEvent<HTMLDivElement>) => {
+      const type = event.dataTransfer.getData(ELEMENT_DRAG_TYPE);
+      showSnapGuide(null);
+      if (!isTemplateType(type)) return;
+      event.preventDefault();
+      studioStore.getState().addOverlay(type, dropTimeAt(event.clientX));
+    },
+    [dropTimeAt, showSnapGuide],
+  );
+
+  const handleVideoLaneDragOver = useCallback(
+    (event: ReactDragEvent<HTMLDivElement>) => {
+      if (!hasDragType(event, ASSET_DRAG_TYPE) && !hasDragType(event, 'Files')) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+      showSnapGuide(dropTimeAt(event.clientX));
+    },
+    [dropTimeAt, showSnapGuide],
+  );
+
+  const handleVideoLaneDrop = useCallback(
+    (event: ReactDragEvent<HTMLDivElement>) => {
+      showSnapGuide(null);
+      const atTime = dropTimeAt(event.clientX);
+      const assetId = event.dataTransfer.getData(ASSET_DRAG_TYPE);
+      if (assetId) {
+        event.preventDefault();
+        studioStore.getState().addClipFromAsset(assetId, atTime);
+        return;
+      }
+      if (event.dataTransfer.files.length > 0) {
+        event.preventDefault();
+        void importVideoFiles(Array.from(event.dataTransfer.files), { addToTimeline: true, atTime });
+      }
+    },
+    [dropTimeAt, showSnapGuide],
+  );
+
+  const hideDropGuide = useCallback(() => showSnapGuide(null), [showSnapGuide]);
+
   useEffect(() => {
     if (activeTool !== 'razor') setLine(razorLineRef.current, null);
   }, [activeTool]);
@@ -431,6 +502,9 @@ export function TimelinePanel() {
               role="group"
               aria-label="Elements track"
               onPointerDown={clearOnBackground}
+              onDragOver={handleOverlayLaneDragOver}
+              onDragLeave={hideDropGuide}
+              onDrop={handleOverlayLaneDrop}
               className="relative"
               style={{ width: contentWidth, height: overlayHeight }}
             >
@@ -460,6 +534,9 @@ export function TimelinePanel() {
               onPointerDown={clearOnBackground}
               onPointerMove={handleVideoLanePointerMove}
               onPointerLeave={hideRazorLine}
+              onDragOver={handleVideoLaneDragOver}
+              onDragLeave={hideDropGuide}
+              onDrop={handleVideoLaneDrop}
               className="relative"
               style={{ width: contentWidth, height: VIDEO_TRACK_HEIGHT }}
             >

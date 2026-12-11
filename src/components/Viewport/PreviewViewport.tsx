@@ -1,7 +1,9 @@
-import { ChevronsLeftRight } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { ChevronsLeftRight, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { playback, renderEngine } from '../../engine/runtime';
 import { useStudioStore } from '../../store/useStudioStore';
+import { hasDragType } from '../../ui/dragTypes';
+import { importVideoFiles } from '../../ui/mediaImport';
 import { trackPointerDrag } from '../../utils/pointerDrag';
 
 /**
@@ -11,6 +13,7 @@ import { trackPointerDrag } from '../../utils/pointerDrag';
 export function PreviewViewport() {
   const hostRef = useRef<HTMLDivElement>(null);
   const beforeAfter = useStudioStore((state) => state.beforeAfter);
+  const [fileOver, setFileOver] = useState(false);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -21,7 +24,24 @@ export function PreviewViewport() {
 
   return (
     <div className="flex min-h-0 flex-1 items-center justify-center p-6 @container-size">
-      <div className="relative aspect-video w-[min(100cqw,calc(100cqh*16/9))] overflow-hidden rounded-[3px] bg-black ring-1 ring-line">
+      <div
+        onDragOver={(event) => {
+          if (!hasDragType(event, 'Files')) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'copy';
+          setFileOver(true);
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFileOver(false);
+        }}
+        onDrop={(event) => {
+          if (event.dataTransfer.files.length === 0) return;
+          event.preventDefault();
+          setFileOver(false);
+          void importVideoFiles(Array.from(event.dataTransfer.files), { addToTimeline: true });
+        }}
+        className="relative aspect-video w-[min(100cqw,calc(100cqh*16/9))] overflow-hidden rounded-[3px] bg-black ring-1 ring-line"
+      >
         <div
           ref={hostRef}
           role="button"
@@ -34,6 +54,15 @@ export function PreviewViewport() {
           className="absolute inset-0 cursor-pointer"
         />
         {beforeAfter.enabled ? <BeforeAfterDivider split={beforeAfter.split} /> : null}
+        {fileOver ? (
+          <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black/65 ring-2 ring-accent-cyan ring-inset backdrop-blur-sm">
+            <div className="flex flex-col items-center gap-2 text-center">
+              <Upload size={22} strokeWidth={1.5} className="text-accent-cyan" />
+              <span className="text-sm font-medium text-ink">Drop to import and add to the timeline</span>
+              <span className="text-2xs text-ink-subtle">MP4, WebM or MOV</span>
+            </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );
