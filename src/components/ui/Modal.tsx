@@ -16,9 +16,31 @@ interface ModalProps {
 /**
  * Accessible modal: focus moves in (to `[data-autofocus]` or the first control) and back on close,
  * Tab cycles inside, Escape and the backdrop close it. Rendered into document.body.
+ * Escape is handled at the window so it works even if focus has left the dialog (for example
+ * when the focused button became disabled).
  */
 export function Modal({ labelledBy, onClose, children, className = '', placement = 'center' }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+
+  useEffect(() => {
+    const onWindowKeyDown = (event: globalThis.KeyboardEvent) => {
+      const dialog = dialogRef.current;
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault();
+        onCloseRef.current();
+      } else if (event.key === 'Tab' && dialog && !dialog.contains(document.activeElement)) {
+        // Focus escaped (e.g. its button was disabled): bring it back inside.
+        event.preventDefault();
+        (dialog.querySelector<HTMLElement>(FOCUSABLE) ?? dialog).focus();
+      }
+    };
+    window.addEventListener('keydown', onWindowKeyDown);
+    return () => window.removeEventListener('keydown', onWindowKeyDown);
+  }, []);
 
   useEffect(() => {
     const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -32,12 +54,6 @@ export function Modal({ labelledBy, onClose, children, className = '', placement
   }, []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-      return;
-    }
     if (event.key !== 'Tab' || !dialogRef.current) return;
     const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE));
     const first = focusable[0];
