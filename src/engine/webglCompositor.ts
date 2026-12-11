@@ -251,8 +251,15 @@ export class WebGLCompositor implements Compositor {
   };
   private lost = false;
 
-  /** Returns null when WebGL2 is unavailable or the shaders fail; the caller falls back to 2D. */
-  static create(canvas: HTMLCanvasElement, onContextLost: () => void): WebGLCompositor | null {
+  /**
+   * Returns null when WebGL2 is unavailable or the shaders fail; the caller falls back to 2D.
+   * `size` defaults to the 1280×720 programme; preset thumbnails use a smaller one.
+   */
+  static create(
+    canvas: HTMLCanvasElement,
+    onContextLost: () => void,
+    size: { width: number; height: number } = { width: OUTPUT_WIDTH, height: OUTPUT_HEIGHT },
+  ): WebGLCompositor | null {
     const gl = canvas.getContext('webgl2', {
       alpha: false,
       antialias: false,
@@ -263,7 +270,7 @@ export class WebGLCompositor implements Compositor {
     });
     if (!gl) return null;
     try {
-      return new WebGLCompositor(canvas, gl, onContextLost);
+      return new WebGLCompositor(canvas, gl, onContextLost, size);
     } catch {
       gl.getExtension('WEBGL_lose_context')?.loseContext();
       return null;
@@ -274,12 +281,13 @@ export class WebGLCompositor implements Compositor {
     canvas: HTMLCanvasElement,
     gl: WebGL2RenderingContext,
     onContextLost: () => void,
+    size: { width: number; height: number },
   ) {
     this.canvas = canvas;
     this.gl = gl;
     this.onContextLost = onContextLost;
-    canvas.width = OUTPUT_WIDTH;
-    canvas.height = OUTPUT_HEIGHT;
+    canvas.width = size.width;
+    canvas.height = size.height;
 
     this.program = createProgram(gl);
     this.uniforms = Object.fromEntries(
