@@ -113,6 +113,17 @@ describe('play and pause', () => {
     expect(controller.getTime()).toBeCloseTo(0.1, 6);
   });
 
+  it('can lift the cap so playback stays locked to real time (export)', () => {
+    controller.setMaxTickSeconds(Number.POSITIVE_INFINITY);
+    controller.play();
+    fake.frame();
+    fake.frame(500);
+    expect(controller.getTime()).toBeCloseTo(0.5, 6);
+    controller.setMaxTickSeconds(null);
+    fake.frame(500);
+    expect(controller.getTime()).toBeCloseTo(0.6, 6);
+  });
+
   it('does nothing on an empty timeline', () => {
     duration = 0;
     controller.play();

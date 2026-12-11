@@ -65,6 +65,9 @@ export class RenderEngine {
   /** What the overlay canvas currently shows; null forces a redraw. */
   private overlayDrawn: { overlays: unknown; key: string } | null = null;
   private resizeObserver: ResizeObserver | null = null;
+  /** While exporting: every render also paints the clean programme frame here (1280×720). */
+  private exportTarget: CanvasRenderingContext2D | null = null;
+  private firstFrameMarked = false;
   private pendingFrame: number | null = null;
   private readonly cleanups: (() => void)[] = [];
   private readonly rendererListeners = new Set<(kind: RendererKind | null) => void>();
@@ -179,6 +182,31 @@ export class RenderEngine {
     });
   }
 
+  /** Is a preview mounted (and so able to render exports)? */
+  get isMounted(): boolean {
+    return this.compositor !== null;
+  }
+
+  /**
+   * While set, each render also paints the finished programme frame (graded, no Before/After split,
+   * overlays at full resolution, no UI) into `ctx`, which must be 1280×720. Used by video export.
+   */
+  setExportTarget(ctx: CanvasRenderingContext2D | null): void {
+    this.exportTarget = ctx;
+  }
+
+  /** Renders the programme at `time` into `ctx` (1280×720), then restores the preview. */
+  renderSnapshot(ctx: CanvasRenderingContext2D, time: number): boolean {
+    if (!this.compositor) return false;
+    const previous = this.exportTarget;
+    this.exportTarget = ctx;
+    this.renderNow(time);
+    this.exportTarget = previous;
+    // The preview may be showing the Before/After split: put it back.
+    this.renderNow(time);
+    return true;
+  }
+
   renderNow(time: number): void {
     if (!this.compositor) return;
     const started = performance.now();
@@ -190,8 +218,14 @@ export class RenderEngine {
     const activeClips = new Set<string>();
     const frame = this.composeFrame(state, frameTime, activeClips);
     const composed = performance.now();
-    this.compositor.render(frame, state.beforeAfter.enabled ? state.beforeAfter.split : -1);
+    const split = !this.exportTarget && state.beforeAfter.enabled ? state.beforeAfter.split : -1;
+    this.compositor.render(frame, split);
+    if (this.exportTarget) this.paintExportFrame(this.exportTarget, state, time);
     const composited = performance.now();
+    if (!this.firstFrameMarked) {
+      this.firstFrameMarked = true;
+      performance.mark('mini-studio:first-frame');
+    }
     this.media.pauseAllExcept(activeClips);
     this.prerollUpcoming(state, time);
     this.renderOverlays(state, time);
@@ -248,6 +282,19 @@ export class RenderEngine {
     const transition = state.doc.transitions.find((item) => item.toClipId === upcoming.id);
     const lead = transition && transition.type !== 'none' ? transition.duration / 2 : 0;
     this.media.preroll(upcoming, asset, upcoming.sourceStart - lead);
+  }
+
+  /** Copies the just-rendered video frame and draws overlays on top, at programme resolution. */
+  private paintExportFrame(ctx: CanvasRenderingContext2D, state: StudioState, time: number): void {
+    if (!this.compositor) return;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    // Same task as the WebGL draw, so the (non-preserved) drawing buffer is still valid.
+    ctx.drawImage(this.compositor.canvas, 0, 0, OUTPUT_WIDTH, OUTPUT_HEIGHT);
+    drawOverlays(ctx, state.doc.overlays, time);
+    ctx.restore();
   }
 
   // ─── Overlay layer ──────────────────────────────────────────────────────────────────────────

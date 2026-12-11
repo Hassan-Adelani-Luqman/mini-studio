@@ -39,6 +39,7 @@ export class PlaybackController {
   private state: PlaybackState = { isPlaying: false, speed: 1 };
   private frameId: number | null = null;
   private lastTimestamp: number | null = null;
+  private maxTickSeconds = MAX_TICK_SECONDS;
   private readonly timeListeners = new Set<(time: number) => void>();
   private readonly stateListeners = new Set<() => void>();
   private readonly settleListeners = new Set<(time: number) => void>();
@@ -144,6 +145,14 @@ export class PlaybackController {
     this.seek(this.getDuration(), { settle: true });
   }
 
+  /**
+   * Longest step one frame may take. Normal playback caps it so a long stall doesn't jump ahead;
+   * export lifts the cap so the programme stays locked to real time even if frames are slow.
+   */
+  setMaxTickSeconds(seconds: number | null): void {
+    this.maxTickSeconds = seconds ?? MAX_TICK_SECONDS;
+  }
+
   /** Keeps the playhead inside the programme after an edit shortened it. */
   clampToDuration(): void {
     const duration = this.getDuration();
@@ -188,7 +197,7 @@ export class PlaybackController {
     this.frameId = null;
     if (!this.state.isPlaying) return;
     const delta =
-      this.lastTimestamp === null ? 0 : Math.min(MAX_TICK_SECONDS, (timestampMs - this.lastTimestamp) / 1000);
+      this.lastTimestamp === null ? 0 : Math.min(this.maxTickSeconds, (timestampMs - this.lastTimestamp) / 1000);
     this.lastTimestamp = timestampMs;
 
     const duration = this.getDuration();
