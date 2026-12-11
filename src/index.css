@@ -399,3 +399,61 @@
     }
   }
 }
+
+/* Keystroke HUD pop (1.4s total) and modal entrance. Motion is reduced to a fade when requested. */
+@layer components {
+  .hud-pop {
+    animation: hud-pop 1.4s var(--ease-studio) forwards;
+  }
+
+  .modal-enter {
+    animation: modal-enter 160ms var(--ease-studio);
+  }
+
+  @keyframes hud-pop {
+    0% {
+      opacity: 0;
+      transform: translateY(8px) scale(0.96);
+    }
+    12% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    82% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-4px) scale(1);
+    }
+  }
+
+  @keyframes modal-enter {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.985);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .modal-enter {
+      animation: none;
+    }
+
+    .hud-pop {
+      animation-name: fade-only;
+    }
+
+    @keyframes fade-only {
+      0%,
+      100% {
+        opacity: 0;
+      }
+      12%,
+      82% {
+        opacity: 1;
+      }
+    }
+  }
+}

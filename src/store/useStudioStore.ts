@@ -48,6 +48,7 @@ import {
 } from '../data/keymapProfiles';
 import type {
   ActiveTool,
+  BuiltInKeymapProfileId,
   ColorGradeParamKey,
   ColorPreset,
   InspectorTab,
@@ -71,7 +72,7 @@ import * as historyEngine from './historyMiddleware';
 
 export const STORAGE_KEY = 'mini-studio:v1';
 
-export type ModalId = 'keymap' | 'commandPalette' | 'export';
+export type ModalId = 'keymap' | 'commandPalette' | 'export' | 'resetDemo';
 
 /** Options for discrete edits: same `mergeKey` within a second = one undo step (e.g. typing). */
 export interface EditOptions {
@@ -171,8 +172,11 @@ export interface StudioActions {
   setLastSyncedTime: (time: number) => void;
 
   setKeymapProfile: (profileId: KeymapProfileId) => void;
-  /** Stores edited bindings in the Custom slot (forking from the active profile) and activates it. */
-  setCustomBindings: (bindings: KeyBindingMap) => void;
+  /**
+   * Stores edited bindings in the Custom slot and activates it. The Custom keymap is based on the
+   * active profile (or `baseProfileId`, e.g. from an imported file).
+   */
+  setCustomBindings: (bindings: KeyBindingMap, baseProfileId?: BuiltInKeymapProfileId) => void;
   /** Leaves Custom and returns to the profile it was forked from. */
   resetKeymapToDefaults: () => void;
 
@@ -727,14 +731,15 @@ export function createStudioStore(options: StudioStoreOptions = {}) {
             if (profileId === 'custom' && !keymap.customBindings) return;
             set({ keymap: { ...keymap, activeProfileId: profileId } });
           },
-          setCustomBindings: (bindings) => {
+          setCustomBindings: (bindings, baseProfileId) => {
             const { keymap } = get();
             set({
               keymap: {
                 activeProfileId: 'custom',
                 customBindings: { ...bindings },
                 customBaseProfileId:
-                  keymap.activeProfileId === 'custom' ? keymap.customBaseProfileId : keymap.activeProfileId,
+                  baseProfileId ??
+                  (keymap.activeProfileId === 'custom' ? keymap.customBaseProfileId : keymap.activeProfileId),
               },
             });
           },

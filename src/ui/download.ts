@@ -8,7 +8,8 @@ export function downloadText(filename: string, text: string, type = 'application
   document.body.appendChild(link);
   link.click();
   link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // Browsers read the blob asynchronously; revoking too soon can leave an empty download.
+  window.setTimeout(() => URL.revokeObjectURL(url), 40_000);
 }
 
 /** Reads a user-picked file as text. */
