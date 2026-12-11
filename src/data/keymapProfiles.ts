@@ -58,6 +58,7 @@ export function getCommandLabel(commandId: CommandId): string {
 export interface KeymapProfile {
   id: BuiltInKeymapProfileId;
   name: string;
+  /** Combos in braces, e.g. `{Mod+K}`, are rendered in the viewer's platform keys. */
   description: string;
   bindings: Readonly<KeyBindingMap>;
 }
@@ -96,7 +97,7 @@ export const KEYMAP_PROFILES: Readonly<Record<BuiltInKeymapProfileId, KeymapProf
   'premiere-pro': {
     id: 'premiere-pro',
     name: 'Premiere Pro',
-    description: 'Familiar muscle memory for Premiere editors: ⌘K to cut, S to snap.',
+    description: 'Familiar muscle memory for Premiere editors: {Mod+K} to cut, {S} to snap.',
     bindings: Object.freeze({
       ...SHARED_BINDINGS,
       splitAtPlayhead: 'Mod+K',
@@ -107,7 +108,7 @@ export const KEYMAP_PROFILES: Readonly<Record<BuiltInKeymapProfileId, KeymapProf
   'final-cut-pro': {
     id: 'final-cut-pro',
     name: 'Final Cut Pro',
-    description: 'Final Cut conventions: A / B tools, ⌘B to blade, Delete closes the gap.',
+    description: 'Final Cut conventions: {A} / {B} tools, {Mod+B} to blade, Delete closes the gap.',
     bindings: Object.freeze({
       ...SHARED_BINDINGS,
       toolSelect: 'A',

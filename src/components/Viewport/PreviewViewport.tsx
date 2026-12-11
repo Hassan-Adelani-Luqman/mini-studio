@@ -5,6 +5,7 @@ import { useStudioStore } from '../../store/useStudioStore';
 import { hasDragType } from '../../ui/dragTypes';
 import { importVideoFiles } from '../../ui/mediaImport';
 import { trackPointerDrag } from '../../utils/pointerDrag';
+import { KeystrokeHud } from './KeystrokeHud';
 
 /**
  * The 16:9 preview. The RenderEngine owns the canvases inside the host element; React provides
@@ -54,6 +55,7 @@ export function PreviewViewport() {
           className="absolute inset-0 cursor-pointer"
         />
         {beforeAfter.enabled ? <BeforeAfterDivider split={beforeAfter.split} /> : null}
+        <KeystrokeHud />
         {fileOver ? (
           <div className="pointer-events-none absolute inset-0 grid place-items-center bg-black/65 ring-2 ring-accent-cyan ring-inset backdrop-blur-sm">
             <div className="flex flex-col items-center gap-2 text-center">
