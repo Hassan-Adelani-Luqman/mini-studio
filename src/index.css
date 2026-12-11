@@ -410,6 +410,21 @@
     animation: modal-enter 160ms var(--ease-studio);
   }
 
+  .welcome-float {
+    animation: welcome-float 2.8s ease-in-out 1.2s infinite;
+  }
+
+  /* Animates transform, not translate: Tailwind's centering classes own the translate property. */
+  @keyframes welcome-float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-3px);
+    }
+  }
+
   @keyframes hud-pop {
     0% {
       opacity: 0;
@@ -437,7 +452,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .modal-enter {
+    .modal-enter,
+    .welcome-float {
       animation: none;
     }
 

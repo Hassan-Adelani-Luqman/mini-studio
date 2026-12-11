@@ -222,6 +222,7 @@ export function KeymapModal() {
               type="button"
               role="radio"
               aria-checked={isActive}
+              data-autofocus={isActive ? true : undefined}
               onMouseEnter={() => setPreview(profileId)}
               onMouseLeave={() => setPreview(null)}
               onFocus={() => setPreview(profileId)}

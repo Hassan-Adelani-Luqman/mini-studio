@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Download, Keyboard, Redo2, RotateCcw, Search, Undo2 } from 'lucide-react';
+import { Check, ChevronDown, Download, Keyboard, Redo2, RotateCcw, Search, Sparkles, Undo2, X } from 'lucide-react';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { BUILT_IN_PROFILE_IDS, getProfileName } from '../data/keymapProfiles';
 import { useShortcutLabel } from '../hooks/useShortcutLabel';
@@ -38,6 +38,7 @@ export function HeaderBar() {
 
       <div className="absolute left-1/2 -translate-x-1/2">
         <KeymapPill />
+        <WelcomeHint />
       </div>
 
       <div className="ml-auto flex items-center gap-1.5">
@@ -79,6 +80,34 @@ export function HeaderBar() {
         </button>
       </div>
     </header>
+  );
+}
+
+/** First-visit nudge toward the headline feature. Dismissed for good once closed or acted on. */
+function WelcomeHint() {
+  const dismissed = useStudioStore((state) => state.welcomeDismissed);
+  const dismissWelcome = useStudioStore((state) => state.dismissWelcome);
+  if (dismissed) return null;
+  return (
+    <div
+      role="note"
+      className="welcome-float absolute top-full left-1/2 mt-3 flex -translate-x-1/2 items-center gap-2 rounded-full bg-[#1b1d3a]/95 py-1.5 pr-1.5 pl-3 text-2xs whitespace-nowrap text-ink shadow-elevated ring-1 ring-accent-indigo/45 backdrop-blur-md"
+    >
+      <Sparkles size={12} className="shrink-0 text-accent-indigo" />
+      <span>
+        Try switching to the <strong className="font-semibold">Premiere Pro</strong> or{' '}
+        <strong className="font-semibold">Final Cut Pro</strong> keymap ↑
+      </span>
+      <button
+        type="button"
+        aria-label="Dismiss keymap hint"
+        onMouseDown={(event) => event.preventDefault()}
+        onClick={dismissWelcome}
+        className="grid size-5 place-items-center rounded-full text-ink-subtle hover:bg-white/10 hover:text-ink"
+      >
+        <X size={11} strokeWidth={2} />
+      </button>
+    </div>
   );
 }
 

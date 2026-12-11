@@ -46,13 +46,13 @@ function ToastItem({ toast }: { toast: Toast }) {
   );
 }
 
-/** Stack of toasts under the header. Polite live region, so screen readers announce them. */
+/** Stack of toasts under the header's right side. Polite live region, so screen readers announce them. */
 export function Toaster() {
   const toasts = useToastStore((state) => state.toasts);
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed top-[60px] left-1/2 z-[80] flex -translate-x-1/2 flex-col items-center gap-2"
+      className="pointer-events-none fixed top-[60px] right-4 z-[80] flex flex-col items-end gap-2"
     >
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} />

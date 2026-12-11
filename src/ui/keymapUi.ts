@@ -19,6 +19,7 @@ export const useKeymapUi = create<KeymapUiState>()(() => ({ diffFrom: null }));
 
 export function openKeymapModal(diffFrom: KeymapComparison | null = null): void {
   useKeymapUi.setState({ diffFrom });
+  studioStore.getState().dismissWelcome();
   studioStore.getState().openModal('keymap');
 }
 
@@ -37,6 +38,7 @@ export function switchKeymapProfile(
     bindings: selectActiveBindings(store),
   };
   store.setKeymapProfile(profileId);
+  store.dismissWelcome();
   const after = studioStore.getState();
   if (after.keymap.activeProfileId !== profileId) return null;
   const changed = diffKeymaps(previous.bindings, selectActiveBindings(after)).length;
