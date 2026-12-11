@@ -1,0 +1,13 @@
+# Netlify configuration for Mini Studio (a static single-page app; no server or functions).
+# Netlify reads this file on every Git or CLI build, so the dashboard needs no build settings.
+# Response headers live in public/_headers, which Vite copies into dist/, so they also apply to
+# drag-and-drop deploys (those upload dist/ only and never see this file).
+
+[build]
+  # Typechecks (tsc -b), then bundles with Vite into dist/.
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  # The version the project is developed and tested on. package.json requires ^20.19 or >=22.12.
+  NODE_VERSION = "24"

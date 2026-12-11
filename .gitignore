@@ -11,6 +11,9 @@ coverage/
 *.log
 npm-debug.log*
 
+# Netlify CLI link state
+.netlify/
+
 # env / local
 .env
 .env.*
