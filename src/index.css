@@ -130,34 +130,50 @@
 }
 
 /*
- * Studio range slider: thin track, filled portion via --range-fill (0–100%), round thumb.
- * Used for zoom and the inspector sliders.
+ * Studio range slider: thin track with a filled span from --range-from to --range-fill (0–100%),
+ * so bipolar controls fill outward from their centre. Used for zoom and the inspector sliders.
  */
 @layer components {
   .studio-range {
+    --range-from: 0%;
     --range-fill: 50%;
+    --range-dim: rgb(255 255 255 / 0.12);
+    --range-bright: rgb(255 255 255 / 0.6);
+    --range-track: linear-gradient(
+      to right,
+      var(--range-dim) var(--range-from),
+      var(--range-bright) var(--range-from) var(--range-fill),
+      var(--range-dim) var(--range-fill)
+    );
     appearance: none;
     height: 16px;
     background: transparent;
     cursor: pointer;
   }
 
+  .studio-range--temperature {
+    --range-track: linear-gradient(to right, #3b82f6, #a1a1aa 50%, #f59e0b);
+  }
+
+  .studio-range--tint {
+    --range-track: linear-gradient(to right, #22c55e, #a1a1aa 50%, #d946ef);
+  }
+
+  .studio-range:disabled {
+    cursor: default;
+    opacity: 0.4;
+  }
+
   .studio-range::-webkit-slider-runnable-track {
     height: 3px;
     border-radius: 999px;
-    background: linear-gradient(to right, rgb(255 255 255 / 0.55) var(--range-fill), rgb(255 255 255 / 0.12) var(--range-fill));
+    background: var(--range-track);
   }
 
   .studio-range::-moz-range-track {
     height: 3px;
     border-radius: 999px;
-    background: rgb(255 255 255 / 0.12);
-  }
-
-  .studio-range::-moz-range-progress {
-    height: 3px;
-    border-radius: 999px;
-    background: rgb(255 255 255 / 0.55);
+    background: var(--range-track);
   }
 
   .studio-range::-webkit-slider-thumb {
@@ -180,8 +196,8 @@
     box-shadow: 0 0 0 3px rgb(0 0 0 / 0.35);
   }
 
-  .studio-range:hover::-webkit-slider-thumb,
-  .studio-range:active::-webkit-slider-thumb {
+  .studio-range:not(:disabled):hover::-webkit-slider-thumb,
+  .studio-range:not(:disabled):active::-webkit-slider-thumb {
     transform: scale(1.15);
   }
 
@@ -195,5 +211,191 @@
 
   .studio-range:focus-visible::-moz-range-thumb {
     box-shadow: 0 0 0 3px var(--color-accent-indigo);
+  }
+}
+
+/*
+ * Transition type previews: two swatches (A warm, B cool). At rest each card shows its
+ * transition's midpoint; hovering the card plays the whole transition on a loop.
+ */
+@layer components {
+  .tx-preview {
+    position: relative;
+    overflow: hidden;
+    background: #000;
+  }
+
+  .tx-preview > span {
+    position: absolute;
+    inset: 0;
+  }
+
+  .tx-a {
+    background: radial-gradient(circle at 30% 70%, #fde68a, transparent 45%),
+      linear-gradient(135deg, #f59e0b, #db2777);
+  }
+
+  .tx-b {
+    background: radial-gradient(circle at 70% 30%, #a5f3fc, transparent 45%),
+      linear-gradient(135deg, #22d3ee, #6366f1);
+  }
+
+  .tx-dip {
+    opacity: 0;
+  }
+
+  .tx-none .tx-b {
+    clip-path: inset(0 0 0 50%);
+  }
+
+  .tx-cross-dissolve .tx-b {
+    opacity: 0.5;
+  }
+
+  .tx-dip-to-black .tx-b,
+  .tx-dip-to-white .tx-b {
+    opacity: 0;
+  }
+
+  .tx-dip-to-black .tx-dip {
+    background: #000;
+    opacity: 0.75;
+  }
+
+  .tx-dip-to-white .tx-dip {
+    background: #fff;
+    opacity: 0.75;
+  }
+
+  .tx-wipe-left .tx-b {
+    mask-image: linear-gradient(to right, transparent 44%, #000 56%);
+  }
+
+  .tx-zoom-blur .tx-a {
+    transform: scale(1.18);
+    filter: blur(2px);
+  }
+
+  .tx-zoom-blur .tx-b {
+    opacity: 0.5;
+    transform: scale(1.18);
+    filter: blur(2px);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .group:hover .tx-none .tx-b {
+      animation: tx-cut 1.6s steps(1) infinite;
+    }
+
+    .group:hover .tx-cross-dissolve .tx-b {
+      animation: tx-fade 1.6s ease-in-out infinite alternate;
+    }
+
+    .group:hover .tx-dip-to-black .tx-dip,
+    .group:hover .tx-dip-to-white .tx-dip {
+      animation: tx-dip 2s ease-in-out infinite;
+    }
+
+    .group:hover .tx-dip-to-black .tx-b,
+    .group:hover .tx-dip-to-white .tx-b {
+      animation: tx-dip-in 2s steps(1) infinite;
+    }
+
+    .group:hover .tx-wipe-left .tx-b {
+      mask-image: none;
+      animation: tx-wipe 1.6s ease-in-out infinite alternate;
+    }
+
+    .group:hover .tx-zoom-blur .tx-a {
+      animation: tx-zoom-out-a 1.8s ease-in-out infinite;
+    }
+
+    .group:hover .tx-zoom-blur .tx-b {
+      animation: tx-zoom-in-b 1.8s ease-in-out infinite;
+    }
+  }
+
+  @keyframes tx-cut {
+    0% {
+      clip-path: inset(0 0 0 100%);
+    }
+    50% {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+
+  @keyframes tx-fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes tx-dip {
+    0%,
+    100% {
+      opacity: 0;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes tx-dip-in {
+    0% {
+      opacity: 0;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  @keyframes tx-wipe {
+    from {
+      clip-path: inset(0 0 0 100%);
+    }
+    to {
+      clip-path: inset(0 0 0 0);
+    }
+  }
+
+  @keyframes tx-zoom-out-a {
+    0% {
+      transform: scale(1);
+      filter: blur(0);
+      opacity: 1;
+    }
+    50% {
+      transform: scale(1.35);
+      filter: blur(3px);
+      opacity: 1;
+    }
+    70%,
+    100% {
+      transform: scale(1.35);
+      filter: blur(3px);
+      opacity: 0;
+    }
+  }
+
+  @keyframes tx-zoom-in-b {
+    0%,
+    30% {
+      transform: scale(1.35);
+      filter: blur(3px);
+      opacity: 0;
+    }
+    50% {
+      transform: scale(1.35);
+      filter: blur(3px);
+      opacity: 1;
+    }
+    100% {
+      transform: scale(1);
+      filter: blur(0);
+      opacity: 1;
+    }
   }
 }
