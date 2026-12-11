@@ -1,14 +1,28 @@
+import { useEffect } from 'react';
 import { BrandMark } from './components/BrandMark';
+import { LeftSidebar } from './components/Inspector/LeftSidebar';
 import { TimelinePanel } from './components/Timeline/TimelinePanel';
 import { Toaster } from './components/ui/Toaster';
 import { PreviewViewport } from './components/Viewport/PreviewViewport';
 import { TransportBar } from './components/Viewport/TransportBar';
 
 /**
- * Four-zone NLE shell (PROJECT_SPEC §6.2). Preview, transport and timeline are live; the header
- * and inspector zones are filled in by later work.
+ * Four-zone NLE shell (PROJECT_SPEC §6.2): header, inspector, preview + transport, timeline.
  */
 export function App() {
+  useEffect(() => {
+    // A file dropped outside a drop zone would otherwise replace the app with the video.
+    const block = (event: DragEvent) => {
+      if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
+    };
+    window.addEventListener('dragover', block);
+    window.addEventListener('drop', block);
+    return () => {
+      window.removeEventListener('dragover', block);
+      window.removeEventListener('drop', block);
+    };
+  }, []);
+
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-app text-ink select-none">
       <header
@@ -20,12 +34,7 @@ export function App() {
       </header>
 
       <main className="flex min-h-0 flex-1">
-        <aside
-          className="flex w-[340px] shrink-0 flex-col border-r border-line bg-panel"
-          aria-label="Inspector"
-        >
-          <ZoneLabel>Inspector</ZoneLabel>
-        </aside>
+        <LeftSidebar />
 
         <section className="flex min-w-0 flex-1 flex-col bg-viewport" aria-label="Preview">
           <PreviewViewport />
@@ -36,13 +45,5 @@ export function App() {
       <TimelinePanel />
       <Toaster />
     </div>
-  );
-}
-
-function ZoneLabel({ children }: { children: string }) {
-  return (
-    <span className="px-3 py-2 text-2xs font-medium tracking-wide text-ink-faint uppercase">
-      {children}
-    </span>
   );
 }
