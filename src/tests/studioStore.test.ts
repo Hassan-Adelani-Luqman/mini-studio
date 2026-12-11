@@ -82,6 +82,28 @@ describe('editing actions', () => {
     expect(state().doc.transitions[0]?.duration).toBe(0.2);
   });
 
+  it('places dropped media at the drop time, inserting before a clip when dropped onto it', () => {
+    const gapId = state().addClipFromAsset('asset-editorial-arch', 30);
+    expect(clip(gapId ?? '')?.startTime).toBe(30);
+    state().undo();
+    const insertedId = state().addClipFromAsset('asset-editorial-arch', 2);
+    expect(state().doc.clips.map((item) => item.id)).toEqual([
+      insertedId,
+      'clip-golden-coast',
+      'clip-neon-city',
+      'clip-studio-voice',
+    ]);
+    expect(clip('clip-golden-coast')?.startTime).toBe(6);
+    expect(state().history.past).toHaveLength(1);
+  });
+
+  it('keeps custom preset names unique', () => {
+    state().saveCustomPreset('clip-golden-coast', 'Look');
+    state().saveCustomPreset('clip-neon-city', 'look');
+    state().saveCustomPreset('clip-studio-voice', 'Look');
+    expect(state().customPresets.map((preset) => preset.name)).toEqual(['Look', 'look 2', 'Look 3']);
+  });
+
   it('appends media to the end of the video track', () => {
     const id = state().addClipFromAsset('asset-editorial-arch');
     expect(clip(id ?? '')).toMatchObject({ startTime: 18, duration: 6, sourceStart: 2 });

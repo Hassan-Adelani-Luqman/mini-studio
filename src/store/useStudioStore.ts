@@ -25,6 +25,7 @@ import {
   createDefaultColorState,
   offsetForValue,
   ORIGINAL_PRESET_ID,
+  PRESET_NAME_MAX_LENGTH,
   parseCustomPresets,
   resolveEffectiveGrade,
 } from '../data/colorPresets';
@@ -71,6 +72,11 @@ import * as historyEngine from './historyMiddleware';
 export const STORAGE_KEY = 'mini-studio:v1';
 
 export type ModalId = 'keymap' | 'commandPalette' | 'export';
+
+/** Options for discrete edits: same `mergeKey` within a second = one undo step (e.g. typing). */
+export interface EditOptions {
+  mergeKey?: string;
+}
 export type SplitOutcome = 'split' | 'no-clip' | 'too-close-to-edge';
 export type OverlayPatch = Partial<
   Pick<OverlayElement, 'title' | 'subtitle' | 'accentColor' | 'position' | 'scale' | 'fadeIn' | 'fadeOut'>
@@ -112,7 +118,8 @@ export interface StudioActions {
   setActiveTool: (tool: ActiveTool) => void;
   setInspectorTab: (tab: InspectorTab) => void;
 
-  addClipFromAsset: (assetId: string) => string | null;
+  /** Adds a clip for an asset at the end of the video track, or placed at `atTime` (drop). */
+  addClipFromAsset: (assetId: string, atTime?: number) => string | null;
   splitAt: (time: number) => SplitOutcome;
   splitClipAt: (clipId: string, time: number) => SplitOutcome;
   trimClip: (clipId: string, edge: timeline.TrimEdge, time: number) => void;
@@ -121,20 +128,25 @@ export interface StudioActions {
   deleteSelection: (options?: { ripple?: boolean }) => boolean;
 
   addOverlay: (template: OverlayTemplateType, startTime: number) => string;
-  updateOverlay: (overlayId: string, patch: OverlayPatch) => void;
+  updateOverlay: (overlayId: string, patch: OverlayPatch, options?: EditOptions) => void;
   trimOverlay: (overlayId: string, edge: timeline.TrimEdge, time: number) => void;
   moveOverlay: (overlayId: string, proposedStart: number) => void;
 
   /** Adds (or retypes) the transition on the seam between two touching clips and selects it. */
   setSeamTransition: (fromClipId: string, toClipId: string, type: TransitionType) => string | null;
   setTransitionType: (transitionId: string, type: TransitionType) => void;
-  setTransitionDuration: (transitionId: string, duration: number) => void;
+  setTransitionDuration: (transitionId: string, duration: number, options?: EditOptions) => void;
   removeTransition: (transitionId: string) => void;
 
   applyPreset: (clipId: string, presetId: string) => void;
-  setIntensity: (clipId: string, intensity: number) => void;
+  setIntensity: (clipId: string, intensity: number, options?: EditOptions) => void;
   /** Sets the effective value of one parameter by storing the offset that produces it. */
-  setGradeParam: (clipId: string, key: ColorGradeParamKey, value: number) => void;
+  setGradeParam: (
+    clipId: string,
+    key: ColorGradeParamKey,
+    value: number,
+    options?: EditOptions,
+  ) => void;
   resetGradeParam: (clipId: string, key: ColorGradeParamKey) => void;
   resetGrade: (clipId: string) => void;
   applyGradeToAll: (sourceClipId: string) => void;
@@ -222,6 +234,16 @@ function sanitizeSelection(selection: SelectionState, doc: TimelineDocument): Se
   return pool.some((item) => item.id === selection.id) ? selection : NO_SELECTION;
 }
 
+/** "Look", "Look 2", "Look 3"… so custom presets stay distinguishable. */
+function uniquePresetName(name: string, existing: readonly ColorPreset[]): string {
+  const base = name.trim().slice(0, PRESET_NAME_MAX_LENGTH - 3) || 'Custom Look';
+  const taken = new Set(existing.map((preset) => preset.name.toLowerCase()));
+  if (!taken.has(base.toLowerCase())) return base;
+  let index = 2;
+  while (taken.has(`${base} ${index}`.toLowerCase())) index += 1;
+  return `${base} ${index}`;
+}
+
 function revokeAssetUrls(assets: readonly MediaAsset[]): void {
   if (typeof URL.revokeObjectURL !== 'function') return;
   for (const asset of assets) {
@@ -304,7 +326,7 @@ export function createStudioStore(options: StudioStoreOptions = {}) {
     persist(
       immer((set, get) => {
         /** Single entry point for document changes: normalize, record history, fix selection. */
-        const commitDoc = (next: TimelineDocument): void => {
+        const commitDoc = (next: TimelineDocument, options: EditOptions = {}): void => {
           const { doc, history, selection } = get();
           const normalized = sealDocument(timeline.normalizeDocument(next));
           const nextSelection = sanitizeSelection(selection, normalized);
@@ -313,15 +335,19 @@ export function createStudioStore(options: StudioStoreOptions = {}) {
             return;
           }
           if (deepEqual(doc, normalized)) return;
+          const merge = options.mergeKey ? { key: options.mergeKey, now: Date.now() } : undefined;
           set({
             doc: normalized,
-            history: historyEngine.recordChange(history, doc),
+            history: historyEngine.recordChange(history, doc, historyEngine.HISTORY_LIMIT, merge),
             selection: nextSelection,
           });
         };
 
-        const editDoc = (recipe: (draft: Draft<TimelineDocument>) => void): void => {
-          commitDoc(produce(get().doc, recipe));
+        const editDoc = (
+          recipe: (draft: Draft<TimelineDocument>) => void,
+          options?: EditOptions,
+        ): void => {
+          commitDoc(produce(get().doc, recipe), options);
         };
 
         /** The document a gesture recomputes from: the transaction base while one is open. */
@@ -403,27 +429,29 @@ export function createStudioStore(options: StudioStoreOptions = {}) {
           setInspectorTab: (tab) => set({ inspectorTab: tab }),
 
           // ── Clips ────────────────────────────────────────────────────────────────────────────
-          addClipFromAsset: (assetId) => {
+          addClipFromAsset: (assetId, atTime) => {
             const asset = get().assets.find((candidate) => candidate.id === assetId);
             if (!asset) return null;
             const { doc } = get();
             const isProcedural = asset.type === 'procedural';
             const fullLength = floorToFrame(asset.duration) || asset.duration;
             const id = createId('clip');
+            const appended = [
+              ...doc.clips,
+              {
+                id,
+                assetId: asset.id,
+                name: asset.name,
+                startTime: ceilToFrame(timeline.getVideoTrackEnd(doc.clips)),
+                duration: isProcedural ? PROCEDURAL_CLIP_DURATION : fullLength,
+                sourceStart: isProcedural ? PROCEDURAL_CLIP_SOURCE_START : 0,
+                color: createDefaultColorState(),
+              },
+            ];
+            // A drop places the new clip like a drag would: into a gap, or inserted before / after.
             commitDoc({
               ...doc,
-              clips: [
-                ...doc.clips,
-                {
-                  id,
-                  assetId: asset.id,
-                  name: asset.name,
-                  startTime: ceilToFrame(timeline.getVideoTrackEnd(doc.clips)),
-                  duration: isProcedural ? PROCEDURAL_CLIP_DURATION : fullLength,
-                  sourceStart: isProcedural ? PROCEDURAL_CLIP_SOURCE_START : 0,
-                  color: createDefaultColorState(),
-                },
-              ],
+              clips: atTime === undefined ? appended : timeline.moveClip(appended, id, atTime),
             });
             selectItem({ type: 'clip', id });
             return id;
@@ -477,7 +505,7 @@ export function createStudioStore(options: StudioStoreOptions = {}) {
             selectItem({ type: 'overlay', id });
             return id;
           },
-          updateOverlay: (overlayId, patch) => {
+          updateOverlay: (overlayId, patch, options) => {
             editDoc((draft) => {
               const overlay = draft.overlays.find((item) => item.id === overlayId);
               if (!overlay) return;
@@ -490,7 +518,7 @@ export function createStudioStore(options: StudioStoreOptions = {}) {
               }
               if (patch.fadeIn !== undefined) overlay.fadeIn = clamp(patch.fadeIn, 0, OVERLAY_FADE_MAX);
               if (patch.fadeOut !== undefined) overlay.fadeOut = clamp(patch.fadeOut, 0, OVERLAY_FADE_MAX);
-            });
+            }, options);
           },
           trimOverlay: (overlayId, edge, time) => {
             const base = gestureBase();
@@ -555,7 +583,7 @@ export function createStudioStore(options: StudioStoreOptions = {}) {
               if (transition) transition.type = type;
             });
           },
-          setTransitionDuration: (transitionId, duration) => {
+          setTransitionDuration: (transitionId, duration, options) => {
             editDoc((draft) => {
               const transition = draft.transitions.find((item) => item.id === transitionId);
               const from = draft.clips.find((clip) => clip.id === transition?.fromClipId);
@@ -563,7 +591,7 @@ export function createStudioStore(options: StudioStoreOptions = {}) {
               if (transition && from && to) {
                 transition.duration = timeline.clampTransitionDuration(duration, from, to);
               }
-            });
+            }, options);
           },
           removeTransition: (transitionId) => {
             const { doc } = get();
@@ -579,13 +607,13 @@ export function createStudioStore(options: StudioStoreOptions = {}) {
               clip.color = { presetId, intensity, overrides: {} };
             });
           },
-          setIntensity: (clipId, intensity) => {
+          setIntensity: (clipId, intensity, options) => {
             editDoc((draft) => {
               const clip = draft.clips.find((item) => item.id === clipId);
               if (clip) clip.color.intensity = clamp(intensity, 0, 1);
-            });
+            }, options);
           },
-          setGradeParam: (clipId, key, value) => {
+          setGradeParam: (clipId, key, value, options) => {
             const presets = selectAllPresets(get());
             editDoc((draft) => {
               const clip = draft.clips.find((item) => item.id === clipId);
@@ -593,7 +621,7 @@ export function createStudioStore(options: StudioStoreOptions = {}) {
               const offset = offsetForValue(clip.color, presets, key, value);
               if (Math.abs(offset) < 1e-6) delete clip.color.overrides[key];
               else clip.color.overrides[key] = offset;
-            });
+            }, options);
           },
           resetGradeParam: (clipId, key) => {
             editDoc((draft) => {
@@ -622,7 +650,7 @@ export function createStudioStore(options: StudioStoreOptions = {}) {
             if (!clip) return null;
             const preset = createCustomPreset(
               createId('preset'),
-              name,
+              uniquePresetName(name, state.customPresets),
               resolveEffectiveGrade(clip.color, selectAllPresets(state)),
             );
             set({ customPresets: [...state.customPresets, preset] });

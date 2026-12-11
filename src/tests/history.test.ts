@@ -152,3 +152,47 @@ describe('studio store history', () => {
     expect(state().doc.clips).toHaveLength(4);
   });
 });
+
+describe('merge groups', () => {
+  const merge = (key: string, now: number) => ({ key, now });
+
+  it('collapses same-key edits within the window into one entry', () => {
+    let h = history.createHistory<Doc>();
+    h = history.recordChange(h, { value: 0 }, 50, merge('title', 1000));
+    h = history.recordChange(h, { value: 1 }, 50, merge('title', 1300));
+    h = history.recordChange(h, { value: 2 }, 50, merge('title', 2100));
+    expect(h.past).toEqual([{ value: 0 }]);
+  });
+
+  it('starts a new entry for another key, after the window, or after undo', () => {
+    let h = history.recordChange(history.createHistory<Doc>(), { value: 0 }, 50, merge('title', 0));
+    h = history.recordChange(h, { value: 1 }, 50, merge('subtitle', 100));
+    expect(h.past).toHaveLength(2);
+    h = history.recordChange(h, { value: 2 }, 50, merge('subtitle', 5000));
+    expect(h.past).toHaveLength(3);
+    const step = history.undo(h, { value: 3 }, eq);
+    h = history.recordChange(step?.history ?? h, { value: 2 }, 50, merge('subtitle', 5100));
+    expect(h.past).toHaveLength(3);
+    expect(h.mergeKey).toBe('subtitle');
+  });
+
+  it('is interrupted by unkeyed changes', () => {
+    let h = history.recordChange(history.createHistory<Doc>(), { value: 0 }, 50, merge('title', 0));
+    h = history.recordChange(h, { value: 1 });
+    h = history.recordChange(h, { value: 2 }, 50, merge('title', 10));
+    expect(h.past).toHaveLength(3);
+  });
+});
+
+describe('studio store typing', () => {
+  it('typing a title is one undo step', () => {
+    const store = createStudioStore({ storage: createMemoryStorage() });
+    const id = 'overlay-intro-lower-third';
+    for (const title of ['M', 'My', 'My T', 'My Title']) {
+      store.getState().updateOverlay(id, { title }, { mergeKey: `overlay:${id}:title` });
+    }
+    expect(store.getState().history.past).toHaveLength(1);
+    store.getState().undo();
+    expect(store.getState().doc.overlays[0]?.title).toBe('Mini Studio');
+  });
+});

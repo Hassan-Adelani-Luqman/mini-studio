@@ -9,9 +9,14 @@
  * recording; the commit records the pre-gesture value once, so the whole gesture is one undo step.
  * Transactions nest (only the outermost commit records), and a gesture that changed nothing
  * records nothing.
+ *
+ * Merging: discrete edits that carry the same merge key within MERGE_WINDOW_MS of each other
+ * (typing in a text field, keyboard nudges on a slider) collapse into one undo step, the way text
+ * editors group typing. Any other change, undo or redo ends the group.
  */
 
 export const HISTORY_LIMIT = 50;
+export const MERGE_WINDOW_MS = 1000;
 
 export interface HistoryState<T> {
   /** Earlier values, oldest first. At most `limit` entries. */
@@ -21,12 +26,22 @@ export interface HistoryState<T> {
   /** The present as it was when the outermost open transaction began. */
   readonly transactionBase: T | null;
   readonly transactionDepth: number;
+  /** Merge key of the most recent entry, while it can still absorb edits with the same key. */
+  readonly mergeKey: string | null;
+  /** When the merge group last received an edit (ms). */
+  readonly mergedAt: number;
+}
+
+export interface MergeOptions {
+  key: string;
+  /** Current time in ms (Date.now() in the app; injectable for tests). */
+  now: number;
 }
 
 export type Equality<T> = (a: T, b: T) => boolean;
 
 export function createHistory<T>(): HistoryState<T> {
-  return { past: [], future: [], transactionBase: null, transactionDepth: 0 };
+  return { past: [], future: [], transactionBase: null, transactionDepth: 0, mergeKey: null, mergedAt: 0 };
 }
 
 export function isInTransaction<T>(history: HistoryState<T>): boolean {
@@ -48,22 +63,38 @@ function pushBounded<T>(stack: readonly T[], value: T, limit: number): T[] {
 
 /**
  * Records that `previous` was just replaced. Clears the redo stack. Inside a transaction this does
- * nothing: the transaction's base is recorded once, at commit.
+ * nothing: the transaction's base is recorded once, at commit. With `merge`, an edit continuing
+ * the current merge group (same key, within the window) adds no new entry.
  */
 export function recordChange<T>(
   history: HistoryState<T>,
   previous: T,
   limit = HISTORY_LIMIT,
+  merge?: MergeOptions,
 ): HistoryState<T> {
   if (isInTransaction(history)) return history;
-  return { ...history, past: pushBounded(history.past, previous, limit), future: [] };
+  if (
+    merge &&
+    history.mergeKey === merge.key &&
+    merge.now - history.mergedAt <= MERGE_WINDOW_MS &&
+    history.past.length > 0
+  ) {
+    return { ...history, future: [], mergedAt: merge.now };
+  }
+  return {
+    ...history,
+    past: pushBounded(history.past, previous, limit),
+    future: [],
+    mergeKey: merge?.key ?? null,
+    mergedAt: merge?.now ?? 0,
+  };
 }
 
 export function beginTransaction<T>(history: HistoryState<T>, present: T): HistoryState<T> {
   if (isInTransaction(history)) {
     return { ...history, transactionDepth: history.transactionDepth + 1 };
   }
-  return { ...history, transactionBase: present, transactionDepth: 1 };
+  return { ...history, transactionBase: present, transactionDepth: 1, mergeKey: null };
 }
 
 /** Closes one level. The outermost commit records the base, unless the present equals it. */
@@ -78,7 +109,7 @@ export function commitTransaction<T>(
     return { ...history, transactionDepth: history.transactionDepth - 1 };
   }
   const base = history.transactionBase;
-  const closed: HistoryState<T> = { ...history, transactionBase: null, transactionDepth: 0 };
+  const closed: HistoryState<T> = { ...history, transactionBase: null, transactionDepth: 0, mergeKey: null };
   if (base === null || isEqual(base, present)) return closed;
   return { ...closed, past: pushBounded(history.past, base, limit), future: [] };
 }
@@ -121,7 +152,12 @@ export function undo<T>(
   if (settled.past.length === 0) return null;
   const previous = settled.past[settled.past.length - 1] as T;
   return {
-    history: { ...settled, past: settled.past.slice(0, -1), future: [present, ...settled.future] },
+    history: {
+      ...settled,
+      past: settled.past.slice(0, -1),
+      future: [present, ...settled.future],
+      mergeKey: null,
+    },
     present: previous,
   };
 }
@@ -140,6 +176,7 @@ export function redo<T>(
       ...settled,
       past: pushBounded(settled.past, present, limit),
       future: settled.future.slice(1),
+      mergeKey: null,
     },
     present: next,
   };
