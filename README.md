@@ -28,6 +28,8 @@ npm run dev        # http://localhost:5173
 
 Add `?renderer=canvas` to the URL to force the Canvas 2D fallback renderer.
 
+To publish it, see [DEPLOYMENT.md](DEPLOYMENT.md) (Netlify: GitHub-connected, CLI or drag and drop).
+
 ## What you can do
 
 - **Play and scrub**: Space, J / K / L shuttle (1×, 2×, 4× both ways), arrow keys step one frame
